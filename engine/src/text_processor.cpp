@@ -1,5 +1,6 @@
 // text_processor.cpp — Text normalization + BPE tokenization for IndexTTS
 #include "text_processor.h"
+#include "text_normalizer.h"
 #include "constants.h"
 
 #include <sentencepiece_processor.h>
@@ -8,6 +9,7 @@
 #include <cassert>
 #include <cctype>
 #include <cstdint>
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
@@ -187,6 +189,10 @@ std::string TextProcessor::normalize(const std::string& text) const {
         }
         temp = std::move(out);
     }
+
+    // Text normalization (numbers, dates, times, phones, currencies, symbols)
+    // Must run BEFORE punctuation mapping so '.', ':', '-', '$' stay intact.
+    temp = normalize_text_for_tts(temp);
 
     // Apply character map
     p = temp.data();
@@ -390,6 +396,20 @@ std::vector<TokenIds> TextProcessor::process(const std::string& text, int max_to
 
     // 3. BPE encode
     TokenIds all_ids = encode(cjk);
+
+    // Diagnostic logging: surface normalized text preview & any <unk> tokens
+    const int unk_id = impl_->sp.unk_id();
+    size_t unk_count = 0;
+    for (auto id : all_ids) {
+        if (id == unk_id) ++unk_count;
+    }
+    const std::string preview = (norm.size() > 160) ? (norm.substr(0, 160) + "...") : norm;
+    std::cerr << "[IndexTTS] Normalized text: \"" << preview << "\" ("
+              << all_ids.size() << " tokens)" << std::endl;
+    if (unk_count > 0) {
+        std::cerr << "[IndexTTS] [WARN] Encoded sequence contains " << unk_count
+                  << " <unk> token(s) (unk_id=" << unk_id << ")" << std::endl;
+    }
 
     // 4. Split into sentences
     return split_sentences(all_ids, max_tokens);

@@ -75,6 +75,7 @@ FetchContent_MakeAvailable(json httplib)
 
 add_library(indextts-core STATIC
     src/mel_extractor.cpp
+    src/text_normalizer.cpp
     src/text_processor.cpp
     src/indextts_engine.cpp
     src/api_server.cpp
@@ -104,6 +105,18 @@ endif()
 
 add_executable(indextts src/main.cpp)
 target_link_libraries(indextts PRIVATE indextts-core)
+
+# Lightweight unit test for text normalizer & BPE tokenizer
+add_executable(test_text_normalizer
+    src/test_text_normalizer.cpp
+    src/text_normalizer.cpp
+    src/text_processor.cpp
+)
+target_include_directories(test_text_normalizer PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sentencepiece_src/src
+)
+target_link_libraries(test_text_normalizer PRIVATE sentencepiece-static)
 
 # ===========================================================================
 # Install
